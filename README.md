@@ -41,7 +41,7 @@
 | 来源 | 方式 | 说明 |
 |------|------|------|
 | 网页搜索 | Bing/Google 爬虫 | 无需 API，控制频率 |
-| Twitter/X | twitterapi.io | 官方 API 接口 |
+| Twitter/X | 可选 Blipbird | 第三方付费读取 |
 | 聚合处理 | 多源去重 + AI 分析 | 确保信息质量 |
 
 ## 📁 项目结构
@@ -83,8 +83,9 @@ hotradar/
 # OpenRouter AI
 OPENROUTER_API_KEY=your_openrouter_key
 
-# Twitter API (twitterapi.io)
-TWITTER_API_KEY=your_twitter_api_key
+# 可选。TwitterAPI.io 已停服，使用 Blipbird 时按返回结果计费，筛选前的结果也计入用量。
+X_READER=blipbird
+BLIPBIRD_API_KEY=your_key
 
 # 邮件通知
 SMTP_HOST=smtp.example.com

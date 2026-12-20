@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Twitter/X search via twitterapi.io.
-Requires TWITTER_API_KEY env var. Outputs JSON array to stdout.
+Set X_READER=blipbird and BLIPBIRD_API_KEY for paid X reads. Outputs JSON array to stdout.
 
 Usage:
     python search_twitter.py "AI programming"
@@ -29,8 +29,6 @@ except ImportError:
     print("Error: Install dependencies first: pip install requests", file=sys.stderr)
     sys.exit(1)
 
-TWITTER_API_BASE = "https://api.twitterapi.io"
-
 # Quality filter thresholds
 MIN_LIKES = 10
 MIN_RETWEETS = 5
@@ -38,27 +36,33 @@ MIN_VIEWS = 500
 MIN_FOLLOWERS = 100
 
 
-def get_api_key():
-    key = os.environ.get("TWITTER_API_KEY")
-    if not key:
-        print("Error: TWITTER_API_KEY environment variable not set", file=sys.stderr)
-        print("Get a key from https://twitterapi.io", file=sys.stderr)
-        sys.exit(1)
-    return key
-
-
 def api_request(endpoint, params=None):
-    """Make authenticated request to twitterapi.io."""
-    url = f"{TWITTER_API_BASE}{endpoint}"
+    """Select an origin and its own key for all three X commands."""
+    provider = os.getenv("X_READER", "twitterapi")
+    if provider == "blipbird":
+        origin, variable = "https://api.blipbird.com", "BLIPBIRD_API_KEY"
+    elif provider == "twitterapi":
+        origin, variable = "https://api.twitterapi.io", "TWITTER_API_KEY"
+    else:
+        sys.exit("X_READER must be twitterapi or blipbird")
+    key = os.getenv(variable, "").strip()
+    if not key:
+        sys.exit(f"Error: {variable} environment variable not set")
+    url = f"{origin}{endpoint}"
     resp = requests.get(
         url,
         params=params or {},
         headers={
-            "X-API-Key": get_api_key(),
+            "X-API-Key": key,
             "Content-Type": "application/json",
         },
         timeout=30,
+        allow_redirects=False,
     )
+    if resp.status_code == 410:
+        sys.exit(f"X reader discontinued (410 Gone): {origin}")
+    if 300 <= resp.status_code < 400:
+        sys.exit("Refusing to forward X credentials on redirect")
     resp.raise_for_status()
     return resp.json()
 
@@ -212,14 +216,14 @@ def get_trends():
 def get_user_tweets(username):
     """Get a user's latest tweets."""
     data = api_request("/twitter/user/last_tweets", {"userName": username})
-    tweets = data.get("tweets", [])
+    tweets = (data.get("data") or data).get("tweets", [])
     if not isinstance(tweets, list):
         return []
     return [tweet_to_result(t) for t in tweets]
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Twitter search via twitterapi.io")
+    parser = argparse.ArgumentParser(description="Twitter search, trends and user timelines")
     parser.add_argument("query", nargs="?", help="Search query")
     parser.add_argument("--limit", type=int, default=20, help="Max results (default: 20)")
     parser.add_argument("--trends", action="store_true", help="Get worldwide trending topics")
